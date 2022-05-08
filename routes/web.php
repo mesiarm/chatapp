@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ChatController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -32,4 +33,15 @@ Route::middleware([
     Route::get('/dashboard', function () {
         return Inertia::render('Dashboard');
     })->name('dashboard');
+    Route::get('/chat', function () {
+        return Inertia::render('Chat/Container');
+    })->name('chat');
+});
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::prefix('/chat')->group(function () {
+        Route::get('/rooms', [ChatController::class, 'rooms']);
+        Route::get('/room/{room}/messages', [ChatController::class, 'messages']);
+        Route::post('/room/{room}/message', [ChatController::class, 'sendMessage']);
+    });
 });
