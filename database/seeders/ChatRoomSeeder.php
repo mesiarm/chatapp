@@ -7,19 +7,10 @@ use Illuminate\Database\Seeder;
 
 class ChatRoomSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     *
-     * @return void
-     */
-    public function run()
+    public function run(): void
     {
-        ChatRoom::query()->create([
-           'name' => 'Tech talks'
-        ]);
-
-        ChatRoom::query()->create([
-           'name' => 'Relationships'
-        ]);
+        foreach (['Tech talks', 'Relationships'] as $name) {
+            ChatRoom::query()->firstOrCreate(['name' => $name]);
+        }
     }
 }

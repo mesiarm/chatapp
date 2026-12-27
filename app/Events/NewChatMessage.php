@@ -2,7 +2,9 @@
 
 namespace App\Events;
 
+use App\Http\Resources\ChatMessageResource;
 use App\Models\ChatMessage;
+use App\Support\ChatChannel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -13,35 +15,23 @@ class NewChatMessage implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public $chatMessage;
+    public function __construct(public ChatMessage $chatMessage) {}
 
-    /**
-     * Create a new event instance.
-     *
-     * @return void
-     */
-    public function __construct(ChatMessage $chatMessage)
+    public function broadcastOn(): PresenceChannel
     {
-        $this->chatMessage = $chatMessage;
+        return new PresenceChannel(ChatChannel::name("chat.{$this->chatMessage->chat_room_id}"));
     }
 
-    /**
-     * Get the channels the event should broadcast on.
-     *
-     * @return \Illuminate\Broadcasting\Channel|array
-     */
-    public function broadcastOn()
-    {
-        return new PresenceChannel("chat.{$this->chatMessage->chat_room_id}");
-    }
-
-    public function broadcastAs()
+    public function broadcastAs(): string
     {
         return 'message.sent';
     }
 
-    public function broadcastWith()
+    /**
+     * @return array{message: array<string, mixed>}
+     */
+    public function broadcastWith(): array
     {
-        return ['message' => $this->chatMessage->toChatArray()];
+        return ['message' => (new ChatMessageResource($this->chatMessage))->resolve()];
     }
 }

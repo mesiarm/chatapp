@@ -1,25 +1,16 @@
 <?php
 
-use Illuminate\Support\Facades\Auth;
+use App\Models\ChatRoom;
+use App\Models\User;
+use App\Support\ChatChannel;
 use Illuminate\Support\Facades\Broadcast;
 
-/*
-|--------------------------------------------------------------------------
-| Broadcast Channels
-|--------------------------------------------------------------------------
-|
-| Here you may register all of the event broadcasting channels that your
-| application supports. The given channel authorization callbacks are
-| used to check if an authenticated user can listen to the channel.
-|
-*/
+// everybody who currently has the chat open
+Broadcast::channel(ChatChannel::name('online'), fn (User $user) => $user->profile());
 
-Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
-    return (int)$user->id === (int)$id;
+Broadcast::channel(ChatChannel::name('chat.{room}'), function (User $user, ChatRoom $room) {
+    return $user->can('view', $room) ? $user->profile() : null;
 });
-Broadcast::channel('chat.{roomId}', function ($user, $roomId) {
-    if (Auth::check()) {
-        return ['id' => $user->id, 'name' => $user->name];
-    }
-    return null;
-});
+
+// private messages: only the addressee may listen
+Broadcast::channel(ChatChannel::name('inbox.{id}'), fn (User $user, int $id) => $user->id === $id);
