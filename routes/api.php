@@ -16,4 +16,4 @@ use Inertia\Inertia;
 
 Route::middleware('auth:sanctum')->get('/user', function () {
     return Inertia::render('Dashboard');
-})->name('dashboard');
+});

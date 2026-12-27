@@ -1,7 +1,7 @@
 <template>
     <div class="relative h-10 m-1">
         <div style="border-top: 1px solid #e6e6e6" class="grid grid-cols-6">
-            <input type="text" v-model="message" @keyup.enter="sendMessage()" placeholder="Say something...."
+            <input type="text" v-model="message" @keyup.enter="sendMessage()" placeholder="Say something...." maxlength="1000"
                    class="col-span-5 outline-none p-1">
             <button
                 @click="sendMessage()"
@@ -18,23 +18,26 @@ export default {
     ],
     data: function () {
         return {
-            'message': ''
+            'message': '',
+            'sending': false
         }
     },
     methods: {
         sendMessage() {
-            if (!this.message) {
+            if (this.sending || !this.message.trim()) {
                 return;
             }
+            this.sending = true;
             axios
                 .post(`/chat/room/${this.room.id}/message`, {'message': this.message})
                 .then(response => {
                     if (response.status === 201) {
                         this.message = '';
-                        this.$emit('messageSent');
+                        this.$emit('messageSent', response.data);
                     }
                 })
-                .catch(error => console.error(error));
+                .catch(error => console.error(error))
+                .finally(() => this.sending = false);
         }
     }
 

@@ -39,4 +39,9 @@ class NewChatMessage implements ShouldBroadcast
     {
         return 'message.sent';
     }
+
+    public function broadcastWith()
+    {
+        return ['message' => $this->chatMessage->toChatArray()];
+    }
 }

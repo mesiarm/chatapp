@@ -33,6 +33,8 @@ class ChatMessage extends Model
 {
     use HasFactory;
 
+    public const MAX_LENGTH = 1000;
+
     protected $fillable = ['message'];
 
     public function room()
@@ -43,5 +45,23 @@ class ChatMessage extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * The only shape of a message that is allowed to leave the server.
+     * Never serialize the whole user, other people must not see e-mails.
+     */
+    public function toChatArray(): array
+    {
+        return [
+            'id' => $this->id,
+            'chat_room_id' => $this->chat_room_id,
+            'message' => $this->message,
+            'created_at' => optional($this->created_at)->toJSON(),
+            'user' => [
+                'id' => $this->user->id,
+                'name' => $this->user->name,
+            ],
+        ];
     }
 }

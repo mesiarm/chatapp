@@ -15,8 +15,8 @@ import AppLayout from '@/Layouts/AppLayout.vue';
         <div class="py-12">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
                 <div class="bg-white overflow-hidden shadow-xl sm:rounded-lg">
-                    <message-container :messages="messages"/>
-                    <input-message :room="currentChatRoom" v-on:messageSent="getMessages"/>
+                    <message-container :messages="messages" :has-more="hasMore" v-on:loadOlder="loadOlder"/>
+                    <input-message :room="currentChatRoom" v-on:messageSent="addMessage"/>
                 </div>
             </div>
         </div>
@@ -37,7 +37,9 @@ export default {
         return {
             chatRooms: [],
             currentChatRoom: null,
-            messages: null,
+            messages: [],
+            hasMore: false,
+            loadingOlder: false,
         }
     },
     watch: {
@@ -45,14 +47,15 @@ export default {
             if (oldRoom) {
                 this.disconnect(oldRoom);
             }
+            this.messages = [];
+            this.hasMore = false;
+            this.loadingOlder = false;
             this.connect();
         }
     },
     methods: {
         connect() {
             if (this.currentChatRoom.id) {
-                let that = this;
-                this.getMessages();
                 window.Echo
                     .join(`chat.${this.currentChatRoom.id}`)
                     .here((users) => {
@@ -64,10 +67,8 @@ export default {
                     .leaving((user) => {
                         console.log('leaving' + user.name);
                     })
-                    .listen('.message.sent',function (e) {
-                        console.log(e);
-                        that.getMessages();
-                    })
+                    .listen('.message.sent', (e) => this.addMessage(e.message));
+                this.getMessages();
             }
         },
         disconnect(room) {
@@ -84,13 +85,49 @@ export default {
         },
         setRoom(room) {
             this.currentChatRoom = room;
-            this.getMessages();
+        },
+        fetchMessages(params = {}) {
+            const roomId = this.currentChatRoom.id;
+
+            return axios
+                .get(`/chat/room/${roomId}/messages`, {params})
+                .then(response => {
+                    // the user may have switched rooms in the meantime
+                    if (roomId !== this.currentChatRoom.id) {
+                        return;
+                    }
+                    response.data.data.forEach(this.addMessage);
+                    return response.data;
+                })
+                .catch(error => console.error(error));
         },
         getMessages() {
-            axios
-                .get(`/chat/room/${this.currentChatRoom.id}/messages`)
-                .then(response => this.messages = response.data)
-                .catch(error => console.error(error));
+            this.fetchMessages().then(page => {
+                if (page) {
+                    this.hasMore = page.has_more;
+                }
+            });
+        },
+        loadOlder() {
+            if (this.loadingOlder || !this.messages.length) {
+                return;
+            }
+            this.loadingOlder = true;
+            this.fetchMessages({before: this.messages[this.messages.length - 1].id}).then(page => {
+                if (page) {
+                    this.hasMore = page.has_more;
+                    this.loadingOlder = false;
+                }
+            });
+        },
+        // messages are kept newest first; the same one can arrive twice (fetch and websocket)
+        addMessage(message) {
+            if (message.chat_room_id !== this.currentChatRoom.id
+                || this.messages.some(m => m.id === message.id)) {
+                return;
+            }
+            this.messages.push(message);
+            this.messages.sort((a, b) => b.id - a.id);
         }
     },
     created() {
